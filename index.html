@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>책상핏 | 3D 데스크 환경 만들기</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f3;color:#182f2a;font:16px/1.55 "Malgun Gothic",system-ui,sans-serif}header,main{max-width:1080px;margin:auto;padding:22px}header{font-size:22px;font-weight:900;border-bottom:1px solid #cbd4cd}header b{color:#148565}h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.065em;line-height:1.2;margin:22px 0 30px}article{display:grid;grid-template-columns:1fr 1.55fr;gap:18px}section{background:white;border-radius:18px;padding:24px;border:1px solid #d6ded8}h2{margin:0 0 18px;font-size:20px}label{display:block;margin:12px 0 6px;font-weight:650}input,select{font:inherit;color:inherit;border:1px solid #a9b7ae;border-radius:8px;padding:9px;width:100%;background:#fff}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}small,p{color:#50615a}small{display:block;margin-top:10px}.preview{background:#123d32;color:white;display:flex;flex-direction:column}.preview p{color:#d5e4da}.stage{height:250px;position:relative;border-radius:12px;background-color:#17483c;background-image:radial-gradient(#427161 1px,transparent 1px);background-size:15px 15px;margin:0 0 18px;overflow:hidden}.screens{position:absolute;bottom:32%;left:50%;transform:translateX(-50%);width:100%;display:flex;align-items:flex-end;justify-content:center}.screen{box-sizing:border-box;border:4px solid #c2e6c6;background:linear-gradient(145deg,#8ac7a6,#2f7464);border-radius:4px;aspect-ratio:16/9;position:relative;max-height:135px}.screen:nth-child(2){background:linear-gradient(145deg,#becdad,#567e67)}.screen:after{content:"";position:absolute;height:14px;width:7%;background:#c2e6c6;top:100%;left:46%}.desk{position:absolute;bottom:calc(32% - 18px);height:6px;background:#e3c08d;left:50%;transform:translateX(-50%);border-radius:3px}.desk span{display:block;text-align:center;margin-top:15px;color:#fff;white-space:nowrap}.answer{font-size:clamp(24px,4vw,38px);font-weight:800;letter-spacing:-.05em}summary{cursor:pointer;margin-top:18px;color:#285b49}#detail{margin:6px 0} @media(max-width:720px){article{grid-template-columns:1fr}main{padding:16px}section{padding:18px}.stage{height:180px}}
+[hidden]{display:none!important}button{font:inherit;padding:8px 16px;border:1px solid #94a89d;border-radius:8px;background:#17483c;color:white;cursor:pointer}button:disabled{opacity:.45}fieldset{margin:20px 0 0;border:0;border-top:1px solid #d6ded8;padding:12px 0 0}legend{font-weight:750;padding-right:10px}output{float:right;font-weight:500;font-variant-numeric:tabular-nums}input[type=range]{padding:0;accent-color:#23795b}.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs button,#resetLayout{font:inherit;background:white;color:#17483c;border:1px solid #b2c8bd;border-radius:8px;padding:6px 10px}.tabs button[aria-pressed=true]{background:#1c5948;color:white}#resetLayout{margin-top:12px}.preview{align-self:start}.preview small,.preview summary{color:#d1eadb}.viewport{background:radial-gradient(ellipse at 50% 35%,#ecf4e9,#c2d6c9);border-radius:12px;overflow:hidden}.viewport canvas{display:block;width:100%;height:clamp(280px,42vw,440px);touch-action:none;cursor:grab}.viewport canvas:active{cursor:grabbing}.camera{margin-top:12px}.preview #placement{white-space:pre-line;font-weight:650}.preview .answer{font-size:24px}@media(max-width:720px){.preview{grid-row:1}} .viewport{position:relative}.corner{position:absolute;width:13px;height:13px;border:2px solid #fff;border-radius:50%;background:#096a54;box-shadow:0 0 0 1px #17483c;transform:translate(-50%,-50%);pointer-events:none}.viewport:has(canvas[style*="hidden"]) .corner{display:none}.option{display:flex;gap:8px;align-items:center}.option input{width:18px;height:18px;accent-color:#23795b}</style><header><b>▰</b> 책상핏</header><main><h1>내 데스크 환경 만들기</h1>
+<details id="photoPanel" style="background:white;border:1px solid #cbd4cd;border-radius:14px;padding:14px 18px;margin-bottom:18px">
+<summary style="margin:0;font-weight:700">책상 폭을 모르세요? 사진으로 재기</summary>
+<p>A4 용지의 긴 변을 책상 앞쪽 모서리에 맞대고, 양쪽 끝이 모두 보이게 위에서 수직으로 찍어 주세요. 비스듬히 찍거나 광각 렌즈를 쓰면 오차가 커질 수 있어요.</p>
+<label for="picture">책상 사진 선택</label><input type="file" id="picture" accept="image/*"><small>사진은 이 기기 안에서만 처리합니다.</small>
+<label for="reference">기준으로 찍을 길이</label><select id="reference"><option value="297">A4 긴 변 · 297 mm</option><option value="210">A4 짧은 변 · 210 mm</option><option value="300">자의 0~30 cm 눈금 · 300 mm</option></select>
+<p id="step" aria-live="polite"></p><canvas id="photoCanvas" hidden style="width:100%;height:auto;cursor:crosshair;border-radius:8px" aria-label="기준 길이의 양 끝과 책상 앞쪽 양 끝을 차례로 선택"></canvas>
+<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button id="undo" disabled>한 점 취소</button><button id="applyWidth" disabled>추정 폭 적용</button></div></details>
+<article><section><h2>책상과 모니터</h2><label for="desk">책상 가로폭 (mm)</label><input id="desk" type="number" value="1200" min="1" max="10000">
+<small id="widthSource" hidden>사진으로 추정한 폭입니다. 여유가 적으면 구매 전 직접 재어 주세요.</small>
+<div class="pair"><div><label for="left">왼쪽 모니터</label><select id="left"></select></div><div><label for="right">오른쪽 모니터</label><select id="right"></select></div></div>
+<label for="gap">모니터 사이 간격 (mm)</label><input type="number" id="gap" min="0" max="5000" value="10">
+<details id="exact"><summary>제품 외형 가로폭 직접 입력</summary><div class="pair"><div><label for="wl">왼쪽 (mm)</label><input id="wl" type="number" min="1" max="5000" placeholder="예: 615"></div><div><label for="wr">오른쪽 (mm)</label><input id="wr" type="number" min="1" max="5000" placeholder="예: 615"></div></div><small>입력한 제품은 베젤을 포함한 외형 폭을 사용합니다. 비워 두면 인치로 추정합니다.</small></details><fieldset><legend>책상 치수</legend><label for="depth">깊이 <output id="depthOut"></output></label><input type="range" id="depth" min="300" max="1200" value="700" step="10" data-unit="mm"><label for="height">높이 <output id="heightOut"></output></label><input type="range" id="height" min="500" max="1100" value="740" step="10" data-unit="mm"></fieldset><fieldset><legend>PC와 주변기기</legend><label for="pcSurface">본체 설치 위치</label><select id="pcSurface"><option value="floor">책상 아래</option><option value="desk">책상 위</option></select><label class="option"><input type="checkbox" id="wires" checked>연결 케이블 표시</label><small>본체·키보드·마우스는 예시 크기입니다. 케이블은 기기 간 연결을 표시합니다.</small></fieldset><fieldset><legend>모니터 배치</legend><label class="option"><input type="checkbox" id="linked">두 모니터 함께 이동</label><label class="option"><input type="checkbox" id="followDesk">책상 크기에 맞춰 모니터 위치 조정</label><small>함께 이동하면 두 대의 간격을 유지합니다. 책상 맞춤을 켜면 상판에서 차지하던 상대 위치를 유지합니다.</small><div class="tabs"><button type="button" data-monitor="0" aria-pressed="true">왼쪽 모니터</button><button type="button" data-monitor="1" aria-pressed="false">오른쪽 모니터</button></div><label for="shift">기본 위치에서 좌우 이동 <output id="shiftOut"></output></label><input type="range" id="shift" min="-600" max="600" value="0" step="5" data-unit="mm"><label for="front">기본 위치에서 앞뒤 이동 <output id="frontOut"></output></label><input type="range" id="front" min="-500" max="500" value="-130" step="5" data-unit="mm"><label for="angle">회전 각도 <output id="angleOut"></output></label><input type="range" id="angle" min="-90" max="90" value="0" step="1" data-unit="°"><button id="resetLayout">두 모니터 배치 초기화</button></fieldset></section>
+<section class="preview"><h2>3D 설치 미리보기</h2><div class="viewport"><canvas id="scene" tabindex="0" aria-label="책상 3D 배치. 방향키 또는 드래그로 시점 회전"></canvas></div><div class="tabs camera"><button data-view="home">기본 시점</button><button data-view="front">정면</button><button data-view="top">위에서</button><button data-view="back">뒷면</button></div><small>모니터·본체·키보드·마우스를 잡아 옮기세요. 앞뒤 배치는 ‘위에서’ 시점이 편해요. 빈 곳은 회전, 초록 점은 책상 크기 조절, 휠은 확대·축소입니다.</small><p id="placement" aria-live="polite"></p><details><summary>정면 일렬 배치 기준</summary><div aria-live="polite"><div class="answer"></div><p id="detail"></p></div></details></section></article><p>인치 입력은 16:9 화면 기준 추정치입니다. 책상 다리와 받침대는 예시 형상이며, 실제 설치 전 제품 외형 치수를 확인하세요.</p></main>
+<script>
+const get=id=>document.getElementById(id);
+const sizes=[19,21.5,24,25,27,28,31.5,32,40,43];
+for(const id of ['left','right']){
+  const select=get(id);
+  for(const size of sizes) select.add(new Option(size+'인치',size));
+  select.value=27;
+}
+const screenWidth=inches=>inches*25.4*16/Math.hypot(16,9);
+function render(){
+  const desk=get('desk').valueAsNumber, gap=get('gap').valueAsNumber;
+  const inputs=['desk','gap','wl','wr'].map(get);
+  const valid=Number.isFinite(desk)&&Number.isFinite(gap)&&inputs.every(input=>input.validity.valid);
+  const answer=document.querySelector('.answer');
+  get('scene').style.visibility=valid?'visible':'hidden';
+  if(!valid)get('placement').textContent='책상과 모니터 치수를 확인해 주세요.';
+  if(!valid){answer.textContent='입력값을 확인해 주세요';get('detail').textContent='책상 폭은 1~10,000 mm, 간격은 0~5,000 mm, 제품 폭은 1~5,000 mm입니다.';return;}
+  const widths=['wl','wr'].map((id,i)=>get(id).valueAsNumber||screenWidth(+get(i?'right':'left').value));
+  const total=widths[0]+widths[1]+gap, remaining=desk-total;
+  drawDesk(desk,widths,gap);
+  const estimated=!get('wl').value||!get('wr').value;
+  const mm=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:1});
+  answer.textContent=(estimated?'예상 ':'')+(remaining===0?'책상 폭과 딱 맞아요':mm(Math.abs(remaining))+' mm '+(remaining>0?'남아요':'부족해요'));
+  get('detail').textContent='왼쪽 '+mm(widths[0])+' + 간격 '+mm(gap)+' + 오른쪽 '+mm(widths[1])+' = '+mm(total)+' mm';
+}
+const canvas=get('photoCanvas'),context=canvas.getContext('2d');
+let photo=null, points=[], loadSequence=0, measuredWidth=null;
+const prompts=['기준 길이의 왼쪽 끝을 눌러 주세요.','기준 길이의 오른쪽 끝을 눌러 주세요.','책상 앞쪽 왼쪽 끝을 눌러 주세요.','책상 앞쪽 오른쪽 끝을 눌러 주세요.'];
+function estimateWidth(points,reference){
+  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const baseline=distance(points[0],points[1]);
+  return baseline>0?Math.round(reference*distance(points[2],points[3])/baseline):NaN;
+}
+function drawMeasurement(){
+  canvas.hidden=!photo;
+  get('undo').disabled=!points.length;
+  get('applyWidth').disabled=true;
+  measuredWidth=null;
+  if(!photo)return;
+  context.drawImage(photo,0,0,canvas.width,canvas.height);
+  const radius=Math.max(3,canvas.width/120);
+  points.forEach((p,i)=>{
+    context.strokeStyle='#101f1c';context.lineWidth=radius/3;
+    context.fillStyle=i<2?'#ffe085':'#8dffcf';
+    if(i%2){context.beginPath();context.moveTo(points[i-1].x,points[i-1].y);context.lineTo(p.x,p.y);context.strokeStyle=context.fillStyle;context.stroke();}
+    context.beginPath();context.arc(p.x,p.y,radius,0,2*Math.PI);context.fill();context.strokeStyle='#182f2a';context.stroke();
+  });
+  if(points.length<4){get('step').textContent=(points.length+1)+'/4 · '+prompts[points.length];return;}
+  const width=estimateWidth(points,Number(get('reference').value));
+  if(!Number.isFinite(width)||width<1||width>10000){get('step').textContent='측정점을 다시 확인해 주세요.';return;}
+  measuredWidth=width;
+  get('step').textContent='사진으로 추정한 책상 폭은 약 '+width.toLocaleString()+' mm입니다.';
+  get('applyWidth').disabled=false;
+}
+get('picture').onchange=async event=>{
+  const seq=++loadSequence,file=event.target.files[0];
+  photo=null;points=[];drawMeasurement();
+  get('step').textContent=file?'사진을 여는 중입니다.':'';
+  if(!file)return;
+  const url=URL.createObjectURL(file),img=new Image();
+  try{
+    img.src=url;await img.decode();
+    if(seq!==loadSequence)return;
+    const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    photo=img;drawMeasurement();
+  }catch{if(seq===loadSequence)get('step').textContent='사진을 열 수 없어요. JPG 또는 PNG 사진을 선택해 주세요.';}
+  finally{URL.revokeObjectURL(url);}
+};
+canvas.onclick=event=>{
+  if(!photo||points.length>=4)return;
+  const box=canvas.getBoundingClientRect();
+  const point={x:(event.clientX-box.left)*canvas.width/box.width,y:(event.clientY-box.top)*canvas.height/box.height};
+  if(points.length%2 && Math.hypot(point.x-points.at(-1).x,point.y-points.at(-1).y)<3){
+    get('step').textContent='두 끝점이 너무 가까워요. 반대쪽 끝을 눌러 주세요.';return;
+  }
+  points.push(point);drawMeasurement();
+};
+get('undo').onclick=()=>{points.pop();drawMeasurement();};
+get('reference').onchange=()=>{points=[];drawMeasurement();};
+get('applyWidth').onclick=()=>{
+  if(measuredWidth===null)return;
+  get('desk').value=measuredWidth;
+  get('widthSource').hidden=false;
+  get('photoPanel').open=false;render();get('desk').focus();
+};
+get('desk').addEventListener('input',()=>get('widthSource').hidden=true);
+const scene=get('scene');
+const gl=scene.getContext('webgl',{alpha:true,antialias:true});
+let shaderProgram, buffer, position, color;
+if(gl){
+  const compile=(type,source)=>{
+    const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);return shader;
+  };
+  shaderProgram=gl.createProgram();
+  gl.attachShader(shaderProgram,compile(gl.VERTEX_SHADER,'attribute vec3 pos; attribute vec3 rgb; varying lowp vec3 tint; void main(){gl_Position=vec4(pos,1.0);tint=rgb;}'));
+  gl.attachShader(shaderProgram,compile(gl.FRAGMENT_SHADER,'precision mediump float; varying lowp vec3 tint; void main(){gl_FragColor=vec4(tint,1.0);}'));
+  gl.linkProgram(shaderProgram);gl.useProgram(shaderProgram);buffer=gl.createBuffer();
+  position=gl.getAttribLocation(shaderProgram,'pos');color=gl.getAttribLocation(shaderProgram,'rgb');
+}
+const fallback=gl?null:scene.getContext('2d');
+const initialPose=()=>({shift:0,front:-130,angle:0,fitX:0,fitZ:0});
+let poses=[initialPose(),initialPose()],active=0,yaw=-0.42,pitch=0.30;
+const rad=Math.PI/180;
+let zoom=1, frame=null, lockedFrame=null;
+const corners=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sz])=>{
+  const dot=document.createElement('span');dot.className='corner';dot.setAttribute('aria-hidden','true');
+  scene.parentElement.append(dot);return {sx,sz,dot,x:0,y:0};
+});
+let previousDesk=null,pickFaces=[];
+const gear={pc:{x:360,z:0},keyboard:{x:-70,z:165},mouse:{x:215,z:165}};
+function pickItem(e){
+  const r=scene.getBoundingClientRect(),x=2*(e.clientX-r.left)/r.width-1,y=1-2*(e.clientY-r.top)/r.height;
+  let nearest=Infinity,item=null;
+  for(const f of pickFaces){
+    for(const n of [1,2]){
+      const [a,b,c]=[f.p[0],f.p[n],f.p[n+1]];
+      const det=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
+      if(Math.abs(det)<1e-10)continue;
+      const u=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/det;
+      const v=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/det;
+      if(u<0||v<0||u+v>1)continue;
+      const z=a[2]*u+b[2]*v+c[2]*(1-u-v);
+      if(z<nearest){nearest=z;item=f.owner;}
+    }
+  }
+  return item;
+}
+function drawDesk(w,widths,gap){
+  const depth=+get('depth').value,height=+get('height').value;
+  document.querySelectorAll('input[data-unit]').forEach(el=>get(el.id+'Out').textContent=el.value+' '+el.dataset.unit);
+  const faces=[], footprints=[], bases=[];
+  let owner=null;
+  const ports=[];
+  function box(x,y,z,a,b,c,rotation,rgb){
+    const cos=Math.cos(rotation),sin=Math.sin(rotation);
+    const pts=[];
+    for(const dy of [-b/2,b/2])for(const dz of [-c/2,c/2])for(const dx of [-a/2,a/2]){
+      pts.push([x+dx*cos+dz*sin,y+dy,z+dz*cos-dx*sin]);
+    }
+    const sides=[[0,1,3,2],[4,5,7,6],[0,1,5,4],[2,3,7,6],[0,2,6,4],[1,3,7,5]];
+    sides.forEach((side,i)=>faces.push({owner,p:side.map(n=>pts[n]),col:rgb.map(v=>v*[.59,1,.69,.90,.75,.82][i]/255)}));
+    return [pts[0],pts[1],pts[3],pts[2]].map(p=>[p[0],p[2]]);
+  }
+  box(0,height-14,0,w,28,depth,0,[201,161,112]);
+  const leg=Math.min(35,w/9,depth/9);
+  for(const sx of [-1,1])for(const sz of [-1,1])box(sx*(w/2-leg), (height-28)/2,sz*(depth/2-leg),leg,height-28,leg,0,[47,66,61]);
+  widths.forEach((width,i)=>{
+    owner='monitor'+i;
+    const p=poses[i],ang=p.angle*rad;
+    const baseX=(i?1:-1)*(width/2+gap/2)+p.shift+(widths[0]-widths[1])/2;
+    if(previousDesk && get('followDesk').checked){
+      if(w!==previousDesk.w)p.fitX+=(baseX+p.fitX)*(w/previousDesk.w-1);
+      if(depth!==previousDesk.depth)p.fitZ+=(p.front+p.fitZ)*(depth/previousDesk.depth-1);
+    }
+    const x=baseX+p.fitX,z=p.front+p.fitZ,h=screenWidth(+get(i?'right':'left').value)*9/16;
+    bases.push(box(x,height+5,z,Math.min(width*.55,260),10,180,ang,[78,90,86]));
+    box(x,height+95,z,36,180,30,ang,[73,86,81]);
+    const px=x+23*Math.sin(ang),pz=z+23*Math.cos(ang);
+    ports.push([px-17*Math.sin(ang),height+110,pz-17*Math.cos(ang)]);
+    footprints.push(box(px,height+100+h/2,pz,width,h,32,ang,[36,47,47]));
+    box(px+16.8*Math.sin(ang),height+100+h/2,pz+16.8*Math.cos(ang),width*.97,h*.95,1,ang,i?[120,160,181]:[104,170,145]);
+  });
+  const pc=gear.pc,kb=gear.keyboard,mouse=gear.mouse;
+  const pcY=get('pcSurface').value==='desk'?height:0;
+  owner='pc';
+  const towerBase=box(pc.x,pcY+200,pc.z,195,400,365,0,[52,63,73]);
+  box(pc.x+98,pcY+210,pc.z,3,315,278,0,[85,108,118]);
+  for(let row=0;row<6;row++)box(pc.x,pcY+82+row*18,pc.z+184,140,5,3,0,[104,128,134]);
+  box(pc.x+60,pcY+360,pc.z+184,12,8,3,0,[99,219,181]);
+  owner='keyboard';
+  const kbBase=box(kb.x,height+9,kb.z,365,18,130,0,[56,66,69]);
+  for(let row=0;row<4;row++)for(let col=0;col<14;col++)box(kb.x+(col-6.5)*24,height+21,kb.z+(row-1.8)*23,20,6,18,0,[179,195,185]);
+  box(kb.x,height+21,kb.z+48,140,6,15,0,[165,185,177]);
+  owner='mouse';
+  const mouseBase=box(mouse.x,height+12,mouse.z,62,24,105,0,[79,93,101]);
+  box(mouse.x,height+26,mouse.z-20,8,7,19,0,[157,185,181]);
+  owner=null;
+  if(get('wires').checked){
+    function cable(path,rgb){
+      for(let i=1;i<path.length;i++){
+        const a=path[i-1],b=path[i],dir=b.map((v,k)=>v-a[k]);
+        const len=Math.hypot(...dir);if(!len)continue;
+        const [dx,dy,dz]=dir.map(v=>v/len),flat=Math.hypot(dx,dz);
+        const u=flat?[dz/flat,0,-dx/flat]:[1,0,0];
+        const v=[dy*u[2]-dz*u[1],dz*u[0]-dx*u[2],dx*u[1]-dy*u[0]];
+        const ring=[u,v,u.map(q=>-q),v.map(q=>-q)];
+        for(let j=0;j<4;j++){
+          const off=(p,n)=>p.map((q,k)=>q+3.2*ring[n%4][k]);
+          faces.push({owner:null,p:[off(a,j),off(a,j+1),off(b,j+1),off(b,j)],col:rgb.map(q=>q/255)});
+        }
+      }
+    }
+    const starts=[...ports,[kb.x+125,height+12,kb.z-65],[mouse.x,height+12,mouse.z-52]];
+    starts.forEach(([x,y,z],i)=>{
+      const rear=Math.min(-depth/2-18-i*7,z-30,pc.z-207);
+      const portX=pc.x-49+i*15,portY=pcY+(i<2?180:308);
+      cable([[x,y,z],[x,height+7,z-24],[x,height+7,rear],[portX,height+7,rear],[portX,portY,rear],[portX,portY,pc.z-183]],i<2?[37,76,88]:[92,84,75]);
+    });
+  }
+  previousDesk={w,depth};
+  const outside=poly=>poly.some(([x,z])=>Math.abs(x)>w/2+.01||Math.abs(z)>depth/2+.01);
+  const overlaps=(a,b)=>[a,b].every(poly=>poly.every((pt,i)=>{
+    const next=poly[(i+1)%4],axis=[pt[1]-next[1],next[0]-pt[0]];
+    const project=q=>q.map(([x,z])=>x*axis[0]+z*axis[1]);
+    const u=project(a),v=project(b);
+    return Math.max(...u)>Math.min(...v)+.001&&Math.max(...v)>Math.min(...u)+.001;
+  }));
+  const notes=[];
+  const equipment=[['키보드',kbBase],['마우스',mouseBase]];
+  if(pcY)equipment.push(['본체',towerBase]);
+  equipment.forEach(([name,base],i)=>{
+    if(outside(base))notes.push(name+' 일부가 상판 밖에 있어요.');
+    if(bases.some(b=>overlaps(b,base)))notes.push(name+' 위치가 모니터 받침대와 겹쳐요.');
+    equipment.slice(i+1).forEach(([other,b])=>{if(overlaps(base,b))notes.push(name+' · '+other+' 위치가 겹쳐요.');});
+  });
+  bases.forEach((base,i)=>{if(outside(base))notes.push((i?'오른쪽':'왼쪽')+' 받침대가 책상 밖으로 나가요.');});
+  if(footprints.some(outside))notes.push('화면이 책상 가장자리 밖으로 나와요.');
+  if(overlaps(...footprints))notes.push('두 화면이 겹쳐요.');
+  if(overlaps(...bases))notes.push('두 받침대가 겹쳐요.');
+  get('placement').textContent=notes.join('\n')||'현재 배치에서 두 화면과 예시 받침대가 상판 안에 들어와요.';
+  const W=scene.clientWidth,H=scene.clientHeight;if(!W||!H)return;
+  const ratio=Math.min(devicePixelRatio||1,2);
+  if(scene.width!==Math.round(W*ratio)||scene.height!==Math.round(H*ratio)){scene.width=Math.round(W*ratio);scene.height=Math.round(H*ratio);}
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity,zmax=1;
+  for(const face of faces){face.p=face.p.map(([x,y,z])=>{
+    const X=x*cy-z*sy,near=x*sy+z*cy,Y=y*cp-near*sp,Z=near*cp+y*sp;
+    xmin=Math.min(xmin,X);xmax=Math.max(xmax,X);ymin=Math.min(ymin,Y);ymax=Math.max(ymax,Y);zmax=Math.max(zmax,Math.abs(Z));
+    return [X,Y,Z];
+  });}
+  frame=lockedFrame || {base:.85*Math.min(W/(xmax-xmin||1),H/(ymax-ymin||1)),cx:(xmin+xmax)/2,cy:(ymin+ymax)/2};
+  const scale=frame.base*zoom;
+  for(const corner of corners){
+    const x=corner.sx*w/2,z=corner.sz*depth/2;
+    corner.x=W/2+(x*cy-z*sy-frame.cx)*scale;
+    corner.y=H/2-(height*cp-(x*sy+z*cy)*sp-frame.cy)*scale;
+    corner.dot.style.left=corner.x+'px';corner.dot.style.top=corner.y+'px';
+  }
+  const vertices=[];
+  for(const f of faces){
+    f.p=f.p.map(([x,y,z])=>[(x-frame.cx)*scale*2/W,(y-frame.cy)*scale*2/H,-z/(zmax+1)]);
+    for(const n of [0,1,2,0,2,3])vertices.push(...f.p[n],...f.col);
+  }
+  pickFaces=faces;
+  if(gl){
+    gl.viewport(0,0,scene.width,scene.height);gl.enable(gl.DEPTH_TEST);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
+    for(const [loc,offset] of [[position,0],[color,12]]){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,24,offset);}
+    gl.drawArrays(gl.TRIANGLES,0,vertices.length/6);
+  }else if(fallback){
+    fallback.clearRect(0,0,scene.width,scene.height);
+    const avg=f=>f.p.reduce((s,v)=>s+v[2],0)/4;
+    faces.sort((a,b)=>avg(b)-avg(a)).forEach(f=>{fallback.beginPath();f.p.forEach(([x,y],i)=>fallback[i?'lineTo':'moveTo']((x+1)*scene.width/2,(1-y)*scene.height/2));fallback.closePath();fallback.fillStyle='rgb('+f.col.map(v=>Math.round(v*255)).join(',')+')';fallback.fill();});
+  }
+}
+function selectMonitor(index){
+  active=index;document.querySelectorAll('[data-monitor]').forEach(el=>el.setAttribute('aria-pressed',String(+el.dataset.monitor===index)));
+  for(const key of ['shift','front','angle'])get(key).value=poses[index][key];
+  render();
+}
+document.querySelectorAll('[data-monitor]').forEach(el=>el.onclick=()=>selectMonitor(+el.dataset.monitor));
+for(const key of ['shift','front','angle'])get(key).addEventListener('input',()=>{
+  const control=get(key),selected=poses[active],other=poses[1-active];
+  let delta=+control.value-selected[key];
+  if(get('linked').checked && key!=='angle'){
+    delta=Math.max(+control.min-other[key],Math.min(+control.max-other[key],delta));
+    other[key]+=delta;
+  }
+  selected[key]+=delta;control.value=selected[key];
+});
+get('resetLayout').onclick=()=>{poses=[initialPose(),initialPose()];selectMonitor(active);};
+const views={home:[-.42,.30],front:[0,0],back:[Math.PI,0],top:[0,Math.PI/2]};
+document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>{[yaw,pitch]=views[el.dataset.view];lockedFrame=null;if(el.dataset.view==='home')zoom=1;render();});
+let drag=null;
+function orbit(dx,dy){lockedFrame=null;yaw+=dx;pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,pitch+dy));render();}
+function hitCorner(e){
+  const box=scene.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top;
+  const radius=e.pointerType==='touch'?22:14;
+  let best=null,dist=radius;
+  for(const corner of corners){
+    const d=Math.hypot(x-corner.x,y-corner.y);
+    if(d<=dist){best=corner;dist=d;}
+  }
+  return best;
+}
+scene.onpointerdown=e=>{
+  if(drag||e.button!==0||!frame)return;
+  const corner=hitCorner(e);
+  const item=corner?null:pickItem(e);
+  if(corner||item)lockedFrame={...frame};
+  if(item?.startsWith('monitor'))selectMonitor(Number(item.slice(-1)));
+  drag={item,id:e.pointerId,x:e.clientX,y:e.clientY,corner,width:+get('desk').value,depth:+get('depth').value};
+  scene.setPointerCapture(e.pointerId);
+};
+scene.onpointermove=e=>{
+  if(!drag){scene.style.cursor=(hitCorner(e)||pickItem(e))?'move':'grab';return;}
+  if(e.pointerId!==drag.id)return;
+  drag.lastX=e.clientX;drag.lastY=e.clientY;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.corner&&!drag.item){orbit(-dx*.012,dy*.012);drag.x=e.clientX;drag.y=e.clientY;return;}
+  const scale=frame.base*zoom, side=dx/scale;
+  const sin=Math.sin(pitch),near=Math.abs(sin)>.09?dy/(scale*sin):0;
+  const horiz=side*Math.cos(yaw)+near*Math.sin(yaw);
+  const deep=-side*Math.sin(yaw)+near*Math.cos(yaw);
+  if(drag.item){
+    if(drag.item.startsWith('monitor')){
+      for(const [key,change] of [['shift',horiz],['front',deep]]){
+        const control=get(key),targets=get('linked').checked?poses:[poses[active]];
+        const lo=Math.max(...targets.map(p=>+control.min-p[key])),hi=Math.min(...targets.map(p=>+control.max-p[key]));
+        const delta=Math.max(lo,Math.min(hi,change));
+        targets.forEach(p=>p[key]+=delta);
+        control.value=poses[active][key];
+      }
+    }else{
+      const obj=gear[drag.item];obj.x+=horiz;obj.z+=deep;
+    }
+    drag.x=e.clientX;drag.y=e.clientY;render();return;
+  }
+  get('desk').value=Math.max(1,Math.min(10000,Math.round(drag.width+2*drag.corner.sx*horiz)));
+  get('depth').value=Math.max(300,Math.min(1200,10*Math.round((drag.depth+2*drag.corner.sz*deep)/10)));
+  get('widthSource').hidden=true;render();
+};
+scene.onlostpointercapture=()=>{drag=null;scene.style.cursor='grab';};
+scene.addEventListener('wheel',e=>{
+  e.preventDefault();if(!frame)return;
+  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?scene.clientHeight:1);
+  const next=Math.min(4,Math.max(.35,zoom*Math.exp(-Math.max(-400,Math.min(400,delta))*.0015)));
+  if(next===zoom)return;
+  if(drag?.corner||drag?.item){
+    const box=scene.getBoundingClientRect();
+    const px=drag.lastX??drag.x,py=drag.lastY??drag.y;
+    const factor=(1/zoom-1/next)/frame.base;
+    lockedFrame={...frame,cx:frame.cx+(px-box.left-box.width/2)*factor,cy:frame.cy-(py-box.top-box.height/2)*factor};
+    Object.assign(drag,{x:px,y:py,width:+get('desk').value,depth:+get('depth').value});
+  }
+  zoom=next;render();
+},{passive:false});
+scene.onkeydown=e=>{const delta={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowDown:[0,-.12],ArrowUp:[0,.12]}[e.key];if(delta){e.preventDefault();orbit(...delta);}};
+new ResizeObserver(()=>render()).observe(scene);
+
+document.addEventListener('input',render);render();
+</script></html>
